@@ -2,6 +2,14 @@
 
 本项目的所有重要改动记录在这里。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [Unreleased]
+
+### 文档
+
+- README 增加「工具参考（写给智能体）」：调用约定、`path` 解析、`revision` 语义、节点引用语法、
+  控件值转换规则、逐个 op 与逐个工具的说明、报错对照表、推荐调用序列。
+  文中每个 op 示例都在真实 ComfyUI 上跑过（13 项检查）。
+
 ## [0.1.0] - 2026-12-07
 
 首个版本。
