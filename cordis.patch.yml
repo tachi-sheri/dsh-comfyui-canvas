@@ -1,0 +1,8 @@
+# dsh-comfyui-canvas bundle patch
+#
+# Installed as a bundle, `dsh plugin --profile <name> add` merges this file into
+# the profile's bundle stack; the row below mounts the plugin on the host tree.
+# A patch file may not be empty or comment-only — the loader fails to start.
+- insert:
+    - id: comfyui-canvas
+      name: 'dsh-comfyui-canvas'

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "ComfyUI canvas",
+    "description": "Edit and run workflows on your own local ComfyUI from a right-sidebar canvas, with agent tools that read, change, and execute the same workflow file. Works with any graph your ComfyUI installation can run; nothing is sent off the machine.",
+    "detail": "docs/DETAIL.md"
+  }
+}

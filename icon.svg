@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="ComfyUI canvas">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2b6cb0"/>
+      <stop offset="1" stop-color="#1f4f82"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#bg)"/>
+  <g stroke="#dbeafe" stroke-width="3" stroke-linecap="round" fill="none" opacity="0.95">
+    <path d="M25 22 H39"/>
+    <path d="M25 42 H39"/>
+    <path d="M20 22 V42"/>
+    <path d="M44 22 V42"/>
+  </g>
+  <rect x="10" y="15" width="14" height="14" rx="4" fill="#e8f1fb"/>
+  <rect x="10" y="35" width="14" height="14" rx="4" fill="#e8f1fb"/>
+  <rect x="40" y="15" width="14" height="14" rx="4" fill="#93c5fd"/>
+  <rect x="40" y="35" width="14" height="14" rx="4" fill="#93c5fd"/>
+  <g fill="#1f4f82">
+    <circle cx="17" cy="22" r="2.4"/>
+    <circle cx="17" cy="42" r="2.4"/>
+    <circle cx="47" cy="22" r="2.4"/>
+    <circle cx="47" cy="42" r="2.4"/>
+  </g>
+</svg>

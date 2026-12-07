@@ -1,0 +1,66 @@
+{
+  "name": "dsh-comfyui-canvas",
+  "version": "0.1.0",
+  "private": false,
+  "type": "module",
+  "description": "DeepSeek Harness plugin: edit and run local ComfyUI workflows on a right-sidebar canvas, with agent tools that read, change, and execute the same workflow file. No external services, no API key — everything stays on 127.0.0.1.",
+  "license": "MIT",
+  "author": "loser-student-3",
+  "homepage": "https://github.com/loser-student-3/dsh-comfyui-canvas#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/loser-student-3/dsh-comfyui-canvas.git"
+  },
+  "bugs": {
+    "url": "https://github.com/loser-student-3/dsh-comfyui-canvas/issues"
+  },
+  "keywords": [
+    "deepseek",
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "comfyui",
+    "workflow",
+    "canvas",
+    "local-first",
+    "stable-diffusion"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "check": "node scripts/check.mjs"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "lib",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "templates",
+    "LICENSE",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-ui-sidebar-right"
+      ]
+    }
+  }
+}
