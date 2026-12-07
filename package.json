@@ -1,6 +1,6 @@
 {
   "name": "dsh-comfyui-canvas",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": false,
   "type": "module",
   "description": "DeepSeek Harness plugin: edit and run local ComfyUI workflows on a right-sidebar canvas, with agent tools that read, change, and execute the same workflow file. No external services, no API key — everything stays on 127.0.0.1.",

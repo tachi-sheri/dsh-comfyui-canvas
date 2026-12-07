@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-07
+
 ### 新增
 
 - 暴露 Cordis 服务 `comfyuiCanvas`：别的插件可以 `ctx.get('comfyuiCanvas')` 直接调用画布的
@@ -38,3 +40,7 @@
 - 视口存在浏览器 localStorage，执行记录写产物目录，都不回写工作流文件 —— 保证 `revision` 只随真正的编辑变化。
 - 旁路按 ComfyUI 前端规则做类型直通；无可用直通输入时断开该连线，并在结果里说明，而不是把 `KeyError` 丢回给用户。
 - 只连 `127.0.0.1`，不出网、不需要 API Key、不自动更换模型。
+
+[Unreleased]: https://github.com/loser-student-3/dsh-comfyui-canvas/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/loser-student-3/dsh-comfyui-canvas/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/loser-student-3/dsh-comfyui-canvas/releases/tag/v0.1.0
