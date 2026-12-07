@@ -41,6 +41,6 @@
 - 旁路按 ComfyUI 前端规则做类型直通；无可用直通输入时断开该连线，并在结果里说明，而不是把 `KeyError` 丢回给用户。
 - 只连 `127.0.0.1`，不出网、不需要 API Key、不自动更换模型。
 
-[Unreleased]: https://github.com/loser-student-3/dsh-comfyui-canvas/compare/v0.2.0...HEAD
-[0.2.0]: https://github.com/loser-student-3/dsh-comfyui-canvas/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/loser-student-3/dsh-comfyui-canvas/releases/tag/v0.1.0
+[Unreleased]: https://github.com/tachi-sheri/dsh-comfyui-canvas/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/tachi-sheri/dsh-comfyui-canvas/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/tachi-sheri/dsh-comfyui-canvas/releases/tag/v0.1.0

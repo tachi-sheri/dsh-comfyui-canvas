@@ -5,14 +5,14 @@
   "type": "module",
   "description": "DeepSeek Harness plugin: edit and run local ComfyUI workflows on a right-sidebar canvas, with agent tools that read, change, and execute the same workflow file. No external services, no API key — everything stays on 127.0.0.1.",
   "license": "MIT",
-  "author": "loser-student-3",
-  "homepage": "https://github.com/loser-student-3/dsh-comfyui-canvas#readme",
+  "author": "tachi-sheri",
+  "homepage": "https://github.com/tachi-sheri/dsh-comfyui-canvas#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/loser-student-3/dsh-comfyui-canvas.git"
+    "url": "git+https://github.com/tachi-sheri/dsh-comfyui-canvas.git"
   },
   "bugs": {
-    "url": "https://github.com/loser-student-3/dsh-comfyui-canvas/issues"
+    "url": "https://github.com/tachi-sheri/dsh-comfyui-canvas/issues"
   },
   "keywords": [
     "deepseek",
