@@ -80,7 +80,22 @@ comfy_workflow_apply {path:"work/demo.comfy.json", ops:[...]}
     workflowDir: '.comfyui/workflows'
     outputDir: '.comfyui/runs'
     templateDir: '.comfyui/templates'
+    defaultZoom: 0.9          # 画布初始缩放，0.2–2
+    nodeWidth: 300            # 节点默认宽度，240–420
+    typeColors:               # 按数据类型覆盖节点配色（只收 #rgb / #rrggbb / #rrggbbaa）
+      MODEL: '#b07cd6'
 ```
+
+`defaultZoom` / `nodeWidth` / `typeColors` 由宿主经 `/comfyui-canvas/api` 的 `status` 下发给面板，
+改完刷新页面即可生效；越界的数值会夹回区间，配错的颜色会被丢掉。
+
+## 给其它插件用
+
+画布服务注册成了 Cordis 服务 **`comfyuiCanvas`**，另一个插件 `inject: ['comfyuiCanvas']` 之后就能拿到，
+直接调用 `read` / `apply` / `run` 等方法，并用 `onRun`（执行进入终态）和 `onChange`（工作流被写盘）
+订阅事件。订阅函数返回退订函数；监听者抛错会被吞掉并记 warn，不会影响写盘和轮询。
+
+完整字段见 [README 的「给其它插件用」](../README.md#给其它插件用扩展接口)。
 
 ## 边界
 

@@ -4,11 +4,20 @@
 
 ## [Unreleased]
 
+### 新增
+
+- 暴露 Cordis 服务 `comfyuiCanvas`：别的插件可以 `ctx.get('comfyuiCanvas')` 直接调用画布的
+  读、改、执行方法，并用 `onRun` / `onChange` 订阅「执行进入终态」和「工作流被写盘」。
+  监听者抛出的异常会被吞掉并记为 warn，不会影响写盘和轮询本身。
+- 新配置 `defaultZoom`、`nodeWidth`、`typeColors`：画布初始缩放、节点默认宽度、按数据类型的节点配色。
+  由宿主经 `/comfyui-canvas/api` 的 `status` 下发给面板；数值越界夹回区间，非法颜色丢弃。
+
 ### 文档
 
 - README 增加「工具参考（写给智能体）」：调用约定、`path` 解析、`revision` 语义、节点引用语法、
   控件值转换规则、逐个 op 与逐个工具的说明、报错对照表、推荐调用序列。
   文中每个 op 示例都在真实 ComfyUI 上跑过（13 项检查）。
+- README 增加「给其它插件用（扩展接口）」：服务名、订阅方式、事件载荷字段。
 
 ## [0.1.0] - 2026-12-07
 

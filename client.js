@@ -135,11 +135,34 @@ window.__ModuleLoader__.load({
       VIDEO: '#d68a5c',
     }
 
-    function typeColor(type) {
-      return TYPE_COLORS[String(type || '').split(',')[0]] || '#8b95a5'
+    /**
+     * 插件配置里能改的那几项展示参数，由宿主在 /comfyui-canvas/api 的 status 里下发。
+     * 配置不常变，所以只在上面的值第一次到达时应用一次，之后一直用这份。
+     */
+    const UI = {
+      zoom: 0.9,
+      nodeWidth: 300,
+      typeColors: { ...TYPE_COLORS },
+    }
+    let uiApplied = false
+
+    function applyUIConfig(raw) {
+      if (uiApplied || !raw || typeof raw !== 'object') return false
+      uiApplied = true
+      if (Number.isFinite(raw.defaultZoom) && raw.defaultZoom > 0) UI.zoom = raw.defaultZoom
+      if (Number.isFinite(raw.nodeWidth)) UI.nodeWidth = raw.nodeWidth
+      if (raw.typeColors && typeof raw.typeColors === 'object') {
+        for (const [type, color] of Object.entries(raw.typeColors)) {
+          if (typeof color === 'string' && color.length > 0) UI.typeColors[type] = color
+        }
+      }
+      return true
     }
 
-    const NODE_WIDTH = 300
+    function typeColor(type) {
+      return UI.typeColors[String(type || '').split(',')[0]] || '#8b95a5'
+    }
+
     const HEADER_H = 34
     const ROW_H = 20
     const WIDGET_H = 26
@@ -155,7 +178,7 @@ window.__ModuleLoader__.load({
       for (const widget of widgets) {
         height += widget.kind === 'string' && widget.multiline ? WIDGET_H * 3 + 6 : WIDGET_H + 4
       }
-      const width = clamp(Number(node.size && node.size[0]) || NODE_WIDTH, 240, 420)
+      const width = clamp(Number(node.size && node.size[0]) || UI.nodeWidth, 240, 420)
       const ports = { inputs: [], outputs: [] }
       inputs.forEach((input, index) => ports.inputs.push({ x: 0, y: HEADER_H + index * ROW_H + ROW_H / 2 }))
       outputs.forEach((output, index) => ports.outputs.push({ x: width, y: HEADER_H + index * ROW_H + ROW_H / 2 }))
@@ -287,7 +310,8 @@ window.__ModuleLoader__.load({
       const [notice, setNotice] = React.useState('')
       const [menu, setMenu] = React.useState(null)
       const [templates, setTemplates] = React.useState([])
-      const [viewport, setViewport] = React.useState({ x: 40, y: 40, k: 0.9 })
+      const [viewport, setViewport] = React.useState({ x: 40, y: 40, k: UI.zoom })
+      const [uiVersion, setUiVersion] = React.useState(0)
       const [panning, setPanning] = React.useState(false)
       const [progress, setProgress] = React.useState(0)
       const [pendingNode, setPendingNode] = React.useState(null)
@@ -324,8 +348,8 @@ window.__ModuleLoader__.load({
       React.useEffect(() => {
         if (!path) return
         const saved = loadView(sessionId, path)
-        if (saved !== null) setViewport(saved)
-      }, [sessionId, path])
+        setViewport(saved !== null ? saved : { x: 40, y: 40, k: UI.zoom })
+      }, [sessionId, path, uiVersion])
 
       // 打开时读一次；之后每 2.5 秒对齐一次（AI 也会改同一个文件）
       React.useEffect(() => {
@@ -341,14 +365,16 @@ window.__ModuleLoader__.load({
         }
       }, [refresh, visible])
 
-      // ComfyUI 状态（5 秒一次）
+      // ComfyUI 状态（5 秒一次）；顺带把宿主下发的展示配置应用一次
       React.useEffect(() => {
         if (!visible) return undefined
         let alive = true
         const tick = async () => {
           try {
             const payload = await api({ action: 'status' })
-            if (alive) setStatus(payload.comfy)
+            if (!alive) return
+            setStatus(payload.comfy)
+            if (applyUIConfig(payload.ui)) setUiVersion((value) => value + 1)
           } catch (failure) {
             if (alive) setStatus({ online: false, error: failure.message })
           }

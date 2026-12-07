@@ -379,6 +379,11 @@ ComfyUI 网页打开这个文件会忽略 `extra`，所以别名不影响在网�
     workflowDir: '.comfyui/workflows'
     outputDir: '.comfyui/runs'
     templateDir: '.comfyui/templates'
+    defaultZoom: 0.9
+    nodeWidth: 300
+    typeColors:
+      MODEL: '#b07cd6'
+      LATENT: '#7cd6a3'
 ```
 
 | 键 | 默认 | 说明 |
@@ -389,6 +394,68 @@ ComfyUI 网页打开这个文件会忽略 `extra`，所以别名不影响在网�
 | `workflowDir` | `.comfyui/workflows` | `comfy_templates create` 默认落点 |
 | `outputDir` | `.comfyui/runs` | 每次执行的产出目录 |
 | `templateDir` | `.comfyui/templates` | 你自己 `comfy_templates save` 存的模板 |
+| `defaultZoom` | `0.9` | 画布初始缩放（`0.2`–`2`）。用户手动调过且保存了视口时以用户为准 |
+| `nodeWidth` | `300` | 节点默认宽度（`240`–`420`）。工作流里存了 `size` 的节点仍按存的宽度显示 |
+| `typeColors` | 内置色板 | 按数据类型覆盖节点配色，键是类型名（`MODEL` / `LATENT` / `IMAGE` …），只接受 `#rgb` / `#rrggbb` / `#rrggbbaa` |
+
+数值越界会被夹回区间，配错的颜色会被丢掉（不会让面板渲染出非法样式）。这三项由宿主通过
+`/comfyui-canvas/api` 的 `status` 下发给面板，改完配置刷新页面即可，不用重启 DSH。
+
+## 给其它插件用（扩展接口）
+
+插件把内部的画布服务注册成 Cordis 服务 **`comfyuiCanvas`**，另一个插件可以直接拿它做二次开发。
+
+```js
+export const inject = ['comfyuiCanvas']
+
+export function apply(ctx) {
+  const canvas = ctx.get('comfyuiCanvas')
+
+  // 跑完一张图之后做点什么
+  const off = canvas.onRun((job) => {
+    if (job.status !== 'done') return
+    // job.files 是工作区相对路径
+  })
+
+  // 工作流文件被写之后
+  const offChange = canvas.onChange((info) => {
+    // info.relative / info.revision / info.sessionId
+  })
+
+  ctx.effect(() => () => {
+    off()
+    offChange()
+  })
+}
+```
+
+`onRun` / `onChange` 返回退订函数。监听者抛出的异常会被吞掉并记一条 warn —— 一个写坏的订阅者
+不会拖垮写盘和轮询本身。
+
+**`onRun` 的载荷**（每次执行进入终态时触发一次，`done` / `error` / `cancelled` 都会发）：
+
+| 字段 | 内容 |
+|---|---|
+| `id` | 运行 id（也就是 `.comfyui/runs/<id>/` 的目录名） |
+| `promptId` | ComfyUI 那边的 `prompt_id` |
+| `sessionId` | 发起这次运行的会话 |
+| `path` | 工作流文件的工作区相对路径 |
+| `status` | `done` / `error` / `cancelled` |
+| `error` | 失败原因（`status` 不是 `done` 时） |
+| `startedAt` / `finishedAt` / `durationMs` | 时间 |
+| `files` | 产出文件的工作区相对路径数组 |
+| `images` | 其中图片的子集 |
+
+**`onChange` 的载荷**：`relative`、`absolute`、`revision`、`sessionId`、`reason`。
+只由真正写盘的操作触发 —— `comfy_run` 的 `overrides` 不写文件，所以跑图本身不会发这个事件。
+
+除了事件，服务上还挂着画布本身的读写方法，含义和同名工具一致：
+`read(sessionId, path)`、`apply(sessionId, path, ops, { expectRevision })`、`create`、`importWorkflow`、
+`saveTemplate`、`listTemplates`、`run(sessionId, path, { overrides })`、`runStatus(runId)`、`cancel(runId)`、
+`nodeTypes(query, limit)`、`models(folder)`、`focusedPath(sessionId)`、`isWorkflowPath(p)`、`workspaceRoot(sessionId)`。
+
+> 服务名固定为 `comfyuiCanvas`。它由插件的 `apply` 直接注册，所以同一 profile 里存在另一个同名服务时
+> 本插件会加载失败 —— 这是刻意的，避免两个插件悄悄抢同一个名字。
 
 ## 文件与产物
 
