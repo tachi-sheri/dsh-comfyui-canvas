@@ -44,7 +44,8 @@ plugin_manager install_bundle  target: <本仓库的绝对路径>
 
 ## 快速开始
 
-工作流文件用 `.comfy.json` / `.comfyui.json` 结尾（扩展名就是「这是个 ComfyUI 工作流」的标记）。在右侧栏打开这类文件，就会用这张画布渲染。
+工作流文件用 `.comfy.json`、`.comfyui.json` 或 `.workflow.json` 结尾（后缀就是「这是个 ComfyUI 工作流」的标记，
+面板和工具都靠它认出文件）。在右侧栏打开这类文件，就会用这张画布渲染。
 
 没有现成文件时，可以让智能体搭一张，或者从模板新建：
 
@@ -83,9 +84,286 @@ comfy_run  path: "work/demo.comfy.json"
 | `comfy_run` | 提交执行并等结果；`overrides` 可在不改文件的前提下临时换提示词/种子 |
 | `comfy_templates` | 模板：`list` / `create` / `import` / `save` |
 
-改图前先 `comfy_workflow_read` 拿 `revision`，改的时候带上它 —— 期间文件被别人改过就会被拒绝。
+## 工具参考（写给智能体）
 
-`setMode` 的 mode：`0` 正常、`2` 静音、`4` 旁路。旁路按 ComfyUI 前端的规则做直通（同槽位 → 同类型 → 可兼容类型）；实在没有可直通的输入时，这条连线会被断开，并在 `comfy_run` 的结果里说明是哪个输入断了 —— 而不是把 ComfyUI 的 `KeyError` 原样丢回来。
+> 本节写给**在 DSH 里调用这些工具、替用户改 ComfyUI 工作流的智能体**。
+> 人类读者看到上面的画布和配置就够了，不必读这一节。
+
+### 调用约定
+
+**参数校验发生在进业务逻辑之前。** 缺 `required`、`enum` 不匹配、类型不对（含数组元素类型）都会直接抛
+`invalid arguments: …`。所以传错就是报错，不会被悄悄纠正 —— 看到这个错误照着提示改参数，不要重试同样的值。
+
+**`path` 怎么解析**（除 `comfy_nodes` / `comfy_models` 外的工具都走这套）：
+
+| 情况 | 行为 |
+|---|---|
+| 传了 `path` | 相对工作区根解析；也接受工作区内绝对路径 |
+| 没传 | 用当前会话在右侧栏打开的那个工作流 |
+| 都没有 | 报错：`没指定工作流文件，当前会话也还没打开画布` |
+| 后缀不是 `.comfy.json` / `.comfyui.json` / `.workflow.json` | 直接拒绝（画布靠后缀认出文件） |
+
+**返回形态：**
+
+| 工具 | 返回 |
+|---|---|
+| `comfy_status`、`comfy_nodes`、`comfy_models`、`comfy_templates` | 字符串（给人读的文本） |
+| `comfy_workflow_read` | 对象：`path` `revision` `summary` `nodes` `links` `errors` `missingTypes` |
+| `comfy_workflow_apply` | 对象：`path` `revision` `created` `changed` `removed` `warnings` `summary` |
+| `comfy_run` | 对象：`path` `status` `runId` `error` `durationMs` `images` `files` `text` |
+
+**只读会话**：`sandboxPolicy` 判定为只读时，读照常，写（`apply` / `create` / `import` / `save`）会被拒绝，
+`comfy_status` 会在输出里注明「当前会话只读」。
+
+### revision 与乐观锁
+
+`revision` 是工作流文件文本的 SHA-1 前 12 位。
+
+- `comfy_workflow_read` 返回它；`comfy_workflow_apply` 用 `revision` 参数带上；
+- 带上的值和磁盘上的对不上 → 抛 `工作流已被改动（revision A ≠ B），先读一次再改`，**不会写盘**；
+- 不传 `revision` 就不校验（适合「我确定只有我在改」的场景）；
+- 跑图、平移缩放、看高亮都**不写工作流文件**，所以 revision 不会因为「跑了一张图」而变化 —— 这一点是刻意设计的，
+  否则乐观锁会被跑图本身撞掉。
+
+### 节点引用
+
+同一个节点有三种等价写法：
+
+| 写法 | 例子 |
+|---|---|
+| 纯数字 id | `4` 或 `"4"` |
+| 带井号 | `"#4"` |
+| 别名 | `"sampler"`（`addNode` 时用 `as` 给的） |
+
+新节点 id 取 `max(已有节点 id, 已有连线端点) + 1`，连线 id 同样自增。
+
+**别名存在工作流文件的 `extra.dsh_comfy.aliases` 里**，形如 `{"5": "sampler"}`。
+同一个别名再给第二个节点时，旧节点的别名会被顶掉；`remove` 会顺带清掉被删节点的别名。
+ComfyUI 网页打开这个文件会忽略 `extra`，所以别名不影响在网页里编辑。
+
+### 控件（widget）
+
+**什么算控件**：节点定义里类型为 `STRING` / `INT` / `FLOAT` / `BOOLEAN` 的输入，加上下拉（定义里写成数组的那类）。
+`forceInput: true` 的输入**不算控件**，只能连线。其余非标量类型是有 socket 的，也只能连线。
+
+**值的类型转换**（`setWidget` 和 `addNode` 的 `widgets` 都按这个走）：
+
+| 控件类型 | 写入时会被转成 |
+|---|---|
+| `INT` | `Math.round(Number(v))`；转不动就用默认值 |
+| `FLOAT` | `Number(v)`；转不动就用默认值 |
+| `BOOLEAN` | `true`、字符串 `"true"`、数字 `1` 算真，其余算假 |
+| 下拉 | 原样写；不在选项里时再按字符串试一次 |
+| 字符串 | `String(v)`；`null` / `undefined` 写成 `""` |
+
+**一个坑**：带 `control_after_generate` 的控件（典型是 KSampler 的 `seed`）在 `widgets_values` 里**占两位** ——
+值本身，加上后面那个 `randomize` / `fixed`。按名字写值时插件会自动跳过这一位；但如果你用 `op.index`，
+下标是「控件序号」（第几个控件），不是「数组下标」，不要自己再加偏移。
+
+**两种存储形式**：`widgets_values` 可能是数组（ComfyUI 网页存的），也可能是对象（从 API 格式导入的）。
+安装名字定位，两种形式都只改目标控件，不会把别的控件清空。
+
+### op 语言
+
+`comfy_workflow_apply` 的 `ops` 按数组顺序执行，**任何一条抛错整批不写盘**。
+
+#### `addNode`
+
+```json
+{ "op": "addNode", "type": "KSampler", "as": "sampler", "x": 100, "y": 200, "title": "采样", "widgets": { "steps": 8, "seed": 1 } }
+```
+
+- `type` **必须**在本机 `/object_info` 里，否则抛 `ComfyUI 没有节点类型 "X"` —— 先用 `comfy_nodes action: "info"` 查真名；
+- `widgets` 里写了不存在的控件名**不报错**，只进 `warnings`（避免整批失败），那个值会被忽略；
+- 没给的控件取节点定义的默认值（下拉取第一项），所以一般不需要把所有控件都写全；
+- 不给 `x` / `y` 时自动排布；算出来的位置和已有节点太近会再平移 40px；
+- `as` 给别名，之后可以直接用别名引用这个节点。
+
+#### `connect`
+
+```json
+{ "op": "connect", "from": "#1", "fromSlot": 0, "to": "sampler", "input": "model" }
+```
+
+- `fromSlot` 是源节点的**第几个输出**，默认 `0`；
+- `to.input` 写目标**输入名**。目标没有这个 socket 但有同名控件时，会自动把那个控件转成连线输入再接上
+  （ComfyUI 允许把控件改成输入）；
+- 目标输入上已经有线 → 旧线自动断开；
+- 类型不匹配**只警告不拦**：`类型不一致：A 的 X 接到了 B 的 Y（ComfyUI 多半会拒绝执行）`。
+
+#### `disconnect`
+
+```json
+{ "op": "disconnect", "to": "#5", "input": "model" }
+{ "op": "disconnect", "id": 12 }
+```
+
+两种写法二选一：按「目标节点 + 输入名」，或直接给连线 id。按输入名那种写法，如果那个输入上本来
+没有连线会报错；按 id 给的话找不到就静默跳过。
+
+#### `setWidget`
+
+```json
+{ "op": "setWidget", "id": "#4", "name": "prompt", "value": "a red fox sitting in snow" }
+{ "op": "setWidget", "id": "sampler", "index": 2, "value": 12 }
+```
+
+按 `name` 或 `index` 定位控件；控件名不存在会报错并列出现有控件名，照提示改。
+
+#### `setTitle` / `setMode`
+
+```json
+{ "op": "setTitle", "id": "#5", "title": "采样" }
+{ "op": "setMode", "id": "#6", "mode": 4 }
+```
+
+`mode`：`0` 正常、`2` 静音、`4` 旁路。旁路时下游连线按 ComfyUI 前端的规则直通
+（同槽位 → 同类型 → 可兼容类型）；实在找不到可直通的输入，那条线会被断开，并在 `comfy_run` 的结果里
+说明是哪个输入断了 —— 而不是把 ComfyUI 的 `KeyError` 原样丢回来。
+
+#### `move` / `remove` / `duplicate`
+
+```json
+{ "op": "move", "ids": ["#1", "#2"], "dx": 40, "dy": 0 }
+{ "op": "move", "id": "#1", "x": 0, "y": 0 }
+{ "op": "remove", "ids": ["#7"] }
+{ "op": "duplicate", "id": "#4", "dx": 60, "dy": 60 }
+```
+
+- `move`：给了 `x` / `y` 就是绝对位置，给了 `dx` / `dy` 就是相对位移；
+- `remove`：连带删掉这个节点上所有的连线；
+- `duplicate`：复制控件值和相对位移，**不复制连线** —— 新节点是断开的，要自己 `connect`。
+
+#### `layout` / `highlight`
+
+```json
+{ "op": "layout" }
+{ "op": "highlight", "ids": ["#4", "#5"] }
+```
+
+`layout` 按拓扑重新排布（不改连线）。`highlight` 只让画布描一圈金边，存进 `extra.dsh_comfy.highlight`；
+它不影响执行，适合「跟用户说我把这几个节点改了」的时候用。
+
+### 每个工具的细节
+
+#### `comfy_status`
+
+参数：`path?`
+
+输出：在线/离线、队列（运行中 / 排队）、显存（空闲 / 共 / 显卡名）、当前工作流的 revision 与节点/连线数、
+缺失的节点类型、执行前的阻塞原因；没有聚焦画布时列出可用模板。
+
+**任何操作的第一步都该调它** —— 它能立刻把「ComfyUI 没启动」和「工作流本身有问题」区分开。
+
+#### `comfy_nodes`
+
+参数：`action`（必填：`search` | `info`）、`query?`、`type?`、`limit?`（默认 20）
+
+- `search` 按关键词匹配节点名/显示名/类别，返回 `名字 —— 显示名（类别）→ 输出类型`；
+- `info` 给一个节点类型，返回它的完整定义：必填/可选输入、默认值、取值范围、下拉可选项（超过 12 项只给数量）、
+  输出类型。标 `只能连线` 的输入不能当控件写。
+
+拼工作流之前先查，别凭记忆写节点名和参数。
+
+#### `comfy_models`
+
+参数：`folder?`
+
+不传列出所有模型文件夹（已过滤 `custom_nodes` 等无关目录）；传了列出该文件夹里的文件名。
+要写 `unet_name` / `clip_name` / `vae_name` / `lora_name` 时先查这里，**不要猜文件名** ——
+写错不会在执行前被拦下，要等 ComfyUI 报 `node_errors`。
+
+#### `comfy_workflow_read`
+
+参数：`path?`
+
+| 字段 | 内容 |
+|---|---|
+| `path` | 工作区相对路径 |
+| `revision` | 文件指纹；文件还不存在时是空串 |
+| `summary` | 紧凑摘要，一行一个节点：`#id(别名) 类型「标题」[输出] in: 输入←#源.槽位 控件=值` |
+| `nodes` | 节点视图数组 |
+| `links` | `[{id, from, fromSlot, to, toSlot, type}]` |
+| `errors` | 执行前还缺什么（节点不在表里 / 全被静音旁路 / 没有节点） |
+| `missingTypes` | 本机没有的节点类型 |
+
+节点视图字段：`id` `type` `title` `alias` `category` `missing` `mode` `pos` `size`
+`inputs[{slot,name,type,linked,widget}]` `outputs[{slot,name,type,linked}]`
+`widgets[{name,kind,value,options,min,max,step,multiline}]` `outputNode`。
+`options`（下拉可选项）最多返回 400 项。
+
+#### `comfy_workflow_apply`
+
+参数：`ops`（必填）、`path?`、`revision?`
+
+返回：`path` `revision`（写完之后的新值）、`created` `changed` `removed`（节点 id 数组）、`warnings` `summary`。
+`changed` 不含新建和被删的节点。
+
+#### `comfy_run`
+
+参数：`path?`、`overrides?`、`wait?`（默认 `true`）
+
+- `overrides` 和 `apply` 是**同一套 op**，只是作用在内存里的副本上、不写文件。所以也能用它临时 `setMode` 旁路、
+  改 `prompt`、换 `seed`。注意它每次都在**原始文件**上重放，不会累积；
+- `wait: false` 立刻返回 `runId`，进度去画布面板看；
+- 默认最多等 `runTimeoutMs`（15 分钟）。
+
+返回：`path` `status`（`queued` / `running` / `done` / `error`）`runId` `error` `durationMs` `images` `files` `text`。
+`images` 每项是 `file`（工作区相对路径）、`attachmentId`、`mediaType`、`bytes`、`width`、`height`。
+
+失败时 `status: "error"`，`error` 里是 ComfyUI 的 `node_errors` 原文，照着它改工作流即可。
+
+#### `comfy_templates`
+
+参数：`action`（必填）、`template?`、`path?`、`from?`、`title?`
+
+| action | 必需参数 | 行为 |
+|---|---|---|
+| `list` | — | 列模板名、标题、来源（内置 / 工作区） |
+| `create` | `template` | 从模板新建工作流；`path` 默认 `.comfyui/workflows/<template>.comfy.json`；会按本机实际模型自动适配，并在结果里说明换了什么；目标已存在会拒绝 |
+| `import` | `from`（或 `path`） | 导入已有的 ComfyUI 工作流，UI 格式和 API 格式都认 |
+| `save` | `path` 或已聚焦的画布 | 把当前工作流存成模板；`template` 给名字（默认取文件名）、`title` 给标题 |
+
+### 常见报错对照
+
+| 报错 | 原因 | 怎么办 |
+|---|---|---|
+| `invalid arguments: …` | 参数校验没过 | 照提示改参数，别原样重试 |
+| `没指定工作流文件，当前会话也还没打开画布` | 没传 `path` 且没有聚焦画布 | 传 `path`，或让用户先在右侧栏打开文件 |
+| `工作流文件要用 .comfy.json 结尾` | 后缀不对 | 改名或换路径 |
+| `ComfyUI 没在运行：http://…` | 服务没起 | 让用户启动 ComfyUI，别自己拉起 |
+| `ComfyUI 没有节点类型 "X"` | 拼错或缺自定义节点 | `comfy_nodes action: "search"` 查真名 |
+| `#N Type 没有控件 "x"（可选：…）` | 控件名不对 | 照提示里的可选名改 |
+| `工作流已被改动（revision A ≠ B）` | 期间文件被改过 | 重新 `comfy_workflow_read` 拿新 revision |
+| `工作流还不能执行：…` | 有悬空输入、缺节点、或全被静音 | 照 `errors` 补 |
+| `类型不一致：…（ComfyUI 多半会拒绝执行）` | 只是警告 | 确认这条线该不该连；真跑会报 `node_errors` |
+| `执行失败：…` | ComfyUI 报错 | 看 `node_errors`，多是模型文件名不对或参数越界 |
+
+### 推荐的操作序列
+
+**改一个现成工作流**
+
+1. `comfy_workflow_read` → 拿 `revision` 和节点表；
+2. `comfy_workflow_apply`（带上 `revision`）；
+3. 看返回的 `summary` 确认改对了、`warnings` 里有没有意外；
+4. `comfy_run`。
+
+**从零搭一条管线**
+
+1. `comfy_status` 确认服务在；
+2. `comfy_models` 抄真实模型文件名；`comfy_nodes action: "info"` 看每个节点的输入名和默认值；
+3. `comfy_workflow_apply` 批量 `addNode` + `connect`（一次可以给很多 op，整批原子）；
+4. 看 `warnings`：控件名不认识、类型不一致都会在这里说；
+5. 需要的话再跑一次 `{ "op": "layout" }` 把画布排整齐；
+6. `comfy_run`。
+
+**只换提示词重跑一张**
+
+直接 `comfy_run` 带 `overrides`，不要改文件。临时值不该污染工作流。
+
+**沉淀成模板**
+
+`comfy_templates action:"create"` → 改 → `comfy_templates action:"save"`，下次 `create` 就有了。
 
 ## 配置
 
