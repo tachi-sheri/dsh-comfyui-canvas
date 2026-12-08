@@ -225,7 +225,7 @@ window.__ModuleLoader__.load({
       .ccf-node.bypass { opacity: .55; }
       .ccf-node.muted { opacity: .35; }
       .ccf-node.hl { border-color: #e0a83b; box-shadow: 0 0 0 3px rgba(224, 168, 59, .35); }
-      .ccf-node-head { display: flex; align-items: center; gap: 6px; height: ${HEADER_H}px; padding: 0 8px; cursor: move;
+      .ccf-node-head { display: flex; align-items: center; gap: 6px; height: ${HEADER_H}px; box-sizing: border-box; padding: 0 8px; cursor: move;
         border-bottom: 1px solid var(--dsw-alias-border-l1, #e5e6eb); border-radius: 8px 8px 0 0;
         background: var(--dsw-alias-bg-layer-2, #f7f8fa); }
       .ccf-node-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
@@ -946,24 +946,24 @@ window.__ModuleLoader__.load({
         const output = node.outputs[index]
         if (input) {
           rows.push(
-            h('span', { key: 'il' + index, className: 'ccf-rowlabel in', style: { top: HEADER_H + index * ROW_H + 4 }, title: input.name + ' : ' + input.type }, input.name),
+            h('span', { key: 'il' + index, className: 'ccf-rowlabel in', style: { top: index * ROW_H + 4 }, title: input.name + ' : ' + input.type }, input.name),
             h('span', {
               key: 'ip' + index,
               className: 'ccf-port in',
               'data-input-node': node.id,
               'data-input-name': input.name,
-              style: { top: HEADER_H + index * ROW_H + 5, background: typeColor(input.type), opacity: input.linked ? 1 : 0.55 },
+              style: { top: index * ROW_H + 5, background: typeColor(input.type), opacity: input.linked ? 1 : 0.55 },
               title: input.name + ' : ' + input.type,
             }),
           )
         }
         if (output) {
           rows.push(
-            h('span', { key: 'ol' + index, className: 'ccf-rowlabel out', style: { top: HEADER_H + index * ROW_H + 4 }, title: output.name + ' : ' + output.type }, output.name),
+            h('span', { key: 'ol' + index, className: 'ccf-rowlabel out', style: { top: index * ROW_H + 4 }, title: output.name + ' : ' + output.type }, output.name),
             h('span', {
               key: 'op' + index,
               className: 'ccf-port out',
-              style: { top: HEADER_H + index * ROW_H + 5, background: typeColor(output.type), opacity: output.linked ? 1 : 0.55 },
+              style: { top: index * ROW_H + 5, background: typeColor(output.type), opacity: output.linked ? 1 : 0.55 },
               title: output.name + ' : ' + output.type + '（从这里拖到输入口可连线）',
               onPointerDown: (event) => props.onPortDown(event, node, index, 'out'),
             }),
